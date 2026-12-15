@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -18,9 +20,12 @@ type Server struct {
 }
 
 // New opens the alert DB in read-only mode. WAL mode in the writer allows live reads.
-func New(dbPath string, port int) (*Server, error) {
+func New(dbPath, host string, port int) (*Server, error) {
 	if dbPath == "" {
 		return nil, fmt.Errorf("dashboard requires a database path")
+	}
+	if host == "" {
+		host = "0.0.0.0"
 	}
 	if port <= 0 || port > 65535 {
 		port = 8080
@@ -41,7 +46,7 @@ func New(dbPath string, port int) (*Server, error) {
 	mux.HandleFunc("/api/alerts", s.handleAlerts)
 	mux.HandleFunc("/api/health", s.handleHealth)
 	s.s = &http.Server{
-		Addr:              fmt.Sprintf(":%d", port),
+		Addr:              net.JoinHostPort(host, strconv.Itoa(port)),
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}

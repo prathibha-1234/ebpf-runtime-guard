@@ -167,6 +167,18 @@ GET /api/alerts    -> recent alerts (?limit=100)
 GET /api/health    -> {"status":"ok"}
 ```
 
+### Public access
+
+The dashboard binds to `0.0.0.0` by default, and Docker publishes `-p 8080:8080`, so it can be reached from outside the container. To make it available on the internet:
+
+1. Run the agent on a cloud VM with a public IP.
+2. Open TCP `8080` in the VM firewall/security group.
+3. Visit `http://<public-ip>:8080`.
+
+For local-only use, set `--dashboard-host 127.0.0.1`.
+
+> The dashboard has no authentication yet. Before exposing it publicly, add a reverse proxy with auth or a firewall rule limiting source IPs. Alert data can reveal internal host, container, and process details.
+
 Stop:
 ```powershell
 docker rm -f ebpf-runtime-guard
@@ -242,6 +254,7 @@ docker run ... ebpf-runtime-guard:latest --webhook http://host.docker.internal:8
 --db-path <path>          SQLite alert DB (default /app/data/alerts.db; "" disables)
 --db-buffer <n>           SQLite write queue size (default 100)
 --dashboard               Enable read-only web dashboard (requires --db-path)
+--dashboard-host <host>   Dashboard bind host (default 0.0.0.0 = all interfaces; use 127.0.0.1 for local-only)
 --dashboard-port <n>      Dashboard HTTP port (default 8080)
 --learn <seconds>         Learning-mode duration; writes a starter baseline
 --learn-out <path>        Learning-mode output YAML (default learned_baseline.yaml)

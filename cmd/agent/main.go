@@ -39,7 +39,8 @@ func main() {
 	webhookBuffer := flag.Int("webhook-buffer", 100, "Webhook queue size")
 	dbPath := flag.String("db-path", "/app/data/alerts.db", "SQLite alert database path (empty string disables)")
 	dbBuffer := flag.Int("db-buffer", 100, "SQLite write queue size")
-	dashboardEnabled := flag.Bool("dashboard", false, "Enable read-only web dashboard on :8080")
+	dashboardEnabled := flag.Bool("dashboard", false, "Enable read-only web dashboard")
+	dashboardHost := flag.String("dashboard-host", "0.0.0.0", "Dashboard bind host (0.0.0.0 listens on all interfaces)")
 	dashboardPort := flag.Int("dashboard-port", 8080, "Dashboard HTTP port")
 	learnSeconds := flag.Int("learn", 0, "Learning-mode duration in seconds; writes a starter baseline from observed events")
 	learnOut := flag.String("learn-out", "learned_baseline.yaml", "Output path for learning mode")
@@ -81,7 +82,7 @@ func main() {
 		if *dbPath == "" {
 			log.Fatalf("dashboard requires --db-path")
 		}
-		dash, err = dashboard.New(*dbPath, *dashboardPort)
+		dash, err = dashboard.New(*dbPath, *dashboardHost, *dashboardPort)
 		if err != nil {
 			log.Fatalf("init dashboard: %v", err)
 		}
@@ -194,7 +195,7 @@ func main() {
 		log.Printf("sqlite persistence enabled -> %s", *dbPath)
 	}
 	if *dashboardEnabled {
-		log.Printf("dashboard enabled -> http://localhost:%d", *dashboardPort)
+		log.Printf("dashboard enabled -> http://%s:%d (bind=%s)", dashboardDisplayHost(*dashboardHost), *dashboardPort, *dashboardHost)
 	}
 	if *learnSeconds > 0 {
 		log.Printf("learning mode enabled for %ds -> %s", *learnSeconds, *learnOut)
@@ -259,6 +260,13 @@ func parseEvent(raw []byte) (events.Event, error) {
 		return ev, err
 	}
 	return ev, nil
+}
+
+func dashboardDisplayHost(host string) string {
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		return "localhost"
+	}
+	return host
 }
 
 func printRaw(a alert.Alert) {

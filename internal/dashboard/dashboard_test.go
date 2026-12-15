@@ -32,7 +32,7 @@ INSERT INTO alerts (timestamp,event_type,pid,ppid,comm,dst_ip,dst_port,rule_ids,
 		t.Fatal(err)
 	}
 
-	s, err := New(path, 18080)
+	s, err := New(path, "127.0.0.1", 18080)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
