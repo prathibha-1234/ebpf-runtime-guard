@@ -1,0 +1,125 @@
+rules:
+  - id: shell-exec
+    description: Shell execution detected (possible interactive access or scripted payload)
+    severity: medium
+    event: exec
+    mitre: ["T1059.004"]
+    match:
+      filename_any:
+        - /bin/sh
+        - /bin/bash
+        - /usr/bin/sh
+        - /usr/bin/bash
+        - /bin/dash
+        - /bin/zsh
+
+  - id: recon-or-exfil-tool
+    description: Network/recon tool execution detected
+    severity: medium
+    event: exec
+    mitre: ["T1595", "T1041"]
+    match:
+      filename_any:
+        - curl
+        - wget
+        - nc
+        - ncat
+        - netcat
+        - nmap
+        - socat
+
+  - id: container-escape-indicator
+    description: Potential container escape / namespace manipulation tool executed
+    severity: critical
+    event: exec
+    mitre: ["T1611"]
+    match:
+      filename_any:
+        - nsenter
+        - kubectl
+        - docker
+        - ctr
+        - crictl
+
+  - id: privilege-escalation-tool
+    description: Privilege escalation or credential switching tool executed
+    severity: high
+    event: exec
+    mitre: ["T1068", "T1078"]
+    match:
+      filename_any:
+        - su
+        - sudo
+        - pkexec
+        - doas
+
+  - id: package-manager-exec
+    description: Package manager executed at runtime (unexpected in immutable containers)
+    severity: low
+    event: exec
+    mitre: ["T1195.002"]
+    match:
+      filename_any:
+        - apt
+        - apt-get
+        - apk
+        - yum
+        - dnf
+        - microdnf
+
+  - id: suspicious-tmp-exec
+    description: Execution from /tmp (common malware staging location)
+    severity: high
+    event: exec
+    mitre: ["T1105"]
+    match:
+      filename_prefix:
+        - /tmp/
+        - /dev/shm/
+
+  - id: reverse-shell-port
+    description: Outbound connection to common reverse-shell port
+    severity: high
+    event: connect
+    mitre: ["T1571"]
+    match:
+      dst_ports: [4444, 1337, 9001, 5555, 6666]
+
+  - id: cloud-metadata-access
+    description: Outbound connection to cloud instance metadata endpoint
+    severity: high
+    event: connect
+    mitre: ["T1552.005"]
+    match:
+      dst_ips: ["169.254.169.254"]
+
+  - id: ssh-outbound
+    description: Outbound SSH connection detected
+    severity: low
+    event: connect
+    mitre: ["T1021.004"]
+    match:
+      dst_ports: [22]
+
+  - id: sensitive-file-read-attempt
+    description: Sensitive credential or key file opened
+    severity: high
+    event: open
+    mitre: ["T1552", "T1005"]
+    match:
+      filename_any:
+        - /etc/shadow
+        - /etc/passwd
+        - /root/.ssh/id_rsa
+        - /root/.aws/credentials
+        - /var/run/secrets/kubernetes.io/serviceaccount/token
+
+  - id: private-key-open
+    description: Private key or secret material file opened
+    severity: medium
+    event: open
+    mitre: ["T1552.001"]
+    match:
+      filename_prefix:
+        - /root/.ssh/
+        - /home/

@@ -1,0 +1,21 @@
+# Binaries
+/bin/
+/*.exe
+/ebpf-runtime-guard
+
+# Generated BPF artifacts (regenerated during build)
+/bpf/vmlinux.h
+/bpf/monitor_bpfel.go
+/bpf/monitor_bpfel.o
+/bpf/monitor_bpfeb.go
+/bpf/monitor_bpfeb.o
+/bpf/monitor_*_bpfel.go
+/bpf/monitor_*_bpfel.o
+/bpf/monitor_*_bpfeb.go
+/bpf/monitor_*_bpfeb.o
+
+# IDE/editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

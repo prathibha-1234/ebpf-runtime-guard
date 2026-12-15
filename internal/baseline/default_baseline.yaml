@@ -1,0 +1,37 @@
+version: 1
+
+# Known-good runtime activity for a typical container.
+# In observe mode: matching events are suppressed from rule alerts.
+# In enforce mode: non-matching events also produce a baseline-violation finding.
+allow:
+  exec_filename_any:
+    - /usr/bin/runc
+    - /usr/bin/containerd-shim
+    - /bin/true
+    - /usr/bin/true
+    - /bin/fstrim
+    - /sbin/fstrim
+
+  exec_filename_prefix:
+    - /usr/local/bin/ebpf-runtime-guard
+
+  exec_comm_any: []
+
+  connect_dst_ports:
+    - 53
+    - 80
+    - 443
+
+  connect_dst_ips: []
+
+  open_filename_prefix:
+    - /usr/
+    - /lib/
+    - /lib64/
+    - /etc/resolv.conf
+    - /etc/hosts
+    - /etc/nsswitch.conf
+    - /proc/
+    - /host/proc/
+    - /sys/
+    - /host/sys/fs/cgroup/
