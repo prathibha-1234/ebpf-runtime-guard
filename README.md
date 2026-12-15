@@ -167,42 +167,42 @@ GET /api/alerts    -> recent alerts (?limit=100)
 GET /api/health    -> {"status":"ok"}
 ```
 
-### Public access
+### Public access with a DuckDNS name
 
-The dashboard binds to `0.0.0.0` by default, and Docker publishes `-p 8080:8080`, so it can be reached from outside the container.
+Recommended public URL:
 
-Always enable basic auth before exposing it:
-
-```powershell
-$env:RG_DASHBOARD_PASSWORD = "choose-a-strong-password"
-
-docker run -d --name ebpf-runtime-guard `
-  --privileged --pid=host --cgroupns=host `
-  -p 8080:8080 `
-  -e RG_DASHBOARD_PASSWORD `
-  -v /sys/kernel/debug:/sys/kernel/debug:ro `
-  -v /sys/fs/bpf:/sys/fs/bpf `
-  -v /proc:/host/proc:ro `
-  -v /sys/fs/cgroup:/host/sys/fs/cgroup:ro `
-  -v ebpf-alerts:/app/data `
-  ebpf-runtime-guard:latest `
-  --rules /app/internal/rules/default_rules.yaml `
-  --baseline /app/internal/baseline/default_baseline.yaml `
-  --proc-root /host/proc `
-  --cgroup-root /host/sys/fs/cgroup `
-  --db-path /app/data/alerts.db `
-  --dashboard --dashboard-user admin --log-all
+```text
+https://ebpf-runtime-guard.duckdns.org
 ```
 
-On a cloud VM:
+Create that free name at `https://www.duckdns.org`, then deploy on an Ubuntu cloud VM:
 
-1. Open TCP `8080` in the VM firewall/security group.
-2. Visit `http://<public-ip>:8080`.
-3. Log in with the username from `--dashboard-user` and the password from `RG_DASHBOARD_PASSWORD`.
+```bash
+ssh <username>@<VM_PUBLIC_IP>
+git clone https://github.com/prathibha-1234/ebpf-runtime-guard.git
+cd ebpf-runtime-guard
+bash scripts/deploy-public.sh
+```
 
-For local-only use, set `--dashboard-host 127.0.0.1`.
+The deployment script asks for the DuckDNS token and dashboard password, then:
 
-> Basic auth protects the page and APIs, but it is still plain HTTP. For a real public deployment, put it behind HTTPS (Nginx/Caddy + Let's Encrypt) and restrict source IPs where possible.
+1. Installs Docker, Nginx, Certbot, and cron.
+2. Updates DuckDNS automatically every 5 minutes.
+3. Builds and starts the agent with basic auth.
+4. Publishes the dashboard only on `127.0.0.1:8080` inside the VM.
+5. Configures Nginx and HTTPS for `ebpf-runtime-guard.duckdns.org`.
+6. Runs the harmless demo trigger script to create sample alerts.
+
+Open inbound TCP `80` and `443` in the cloud firewall/security group. Do **not** open TCP `8080` publicly.
+
+Final login:
+
+```text
+username: admin
+password: the RG_DASHBOARD_PASSWORD entered during deployment
+```
+
+For local-only use, set `--dashboard-host 127.0.0.1` and keep Docker published on `127.0.0.1:8080:8080`.
 
 Stop:
 ```powershell
