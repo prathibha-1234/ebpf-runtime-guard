@@ -169,15 +169,40 @@ GET /api/health    -> {"status":"ok"}
 
 ### Public access
 
-The dashboard binds to `0.0.0.0` by default, and Docker publishes `-p 8080:8080`, so it can be reached from outside the container. To make it available on the internet:
+The dashboard binds to `0.0.0.0` by default, and Docker publishes `-p 8080:8080`, so it can be reached from outside the container.
 
-1. Run the agent on a cloud VM with a public IP.
-2. Open TCP `8080` in the VM firewall/security group.
-3. Visit `http://<public-ip>:8080`.
+Always enable basic auth before exposing it:
+
+```powershell
+$env:RG_DASHBOARD_PASSWORD = "choose-a-strong-password"
+
+docker run -d --name ebpf-runtime-guard `
+  --privileged --pid=host --cgroupns=host `
+  -p 8080:8080 `
+  -e RG_DASHBOARD_PASSWORD `
+  -v /sys/kernel/debug:/sys/kernel/debug:ro `
+  -v /sys/fs/bpf:/sys/fs/bpf `
+  -v /proc:/host/proc:ro `
+  -v /sys/fs/cgroup:/host/sys/fs/cgroup:ro `
+  -v ebpf-alerts:/app/data `
+  ebpf-runtime-guard:latest `
+  --rules /app/internal/rules/default_rules.yaml `
+  --baseline /app/internal/baseline/default_baseline.yaml `
+  --proc-root /host/proc `
+  --cgroup-root /host/sys/fs/cgroup `
+  --db-path /app/data/alerts.db `
+  --dashboard --dashboard-user admin --log-all
+```
+
+On a cloud VM:
+
+1. Open TCP `8080` in the VM firewall/security group.
+2. Visit `http://<public-ip>:8080`.
+3. Log in with the username from `--dashboard-user` and the password from `RG_DASHBOARD_PASSWORD`.
 
 For local-only use, set `--dashboard-host 127.0.0.1`.
 
-> The dashboard has no authentication yet. Before exposing it publicly, add a reverse proxy with auth or a firewall rule limiting source IPs. Alert data can reveal internal host, container, and process details.
+> Basic auth protects the page and APIs, but it is still plain HTTP. For a real public deployment, put it behind HTTPS (Nginx/Caddy + Let's Encrypt) and restrict source IPs where possible.
 
 Stop:
 ```powershell
@@ -256,6 +281,7 @@ docker run ... ebpf-runtime-guard:latest --webhook http://host.docker.internal:8
 --dashboard               Enable read-only web dashboard (requires --db-path)
 --dashboard-host <host>   Dashboard bind host (default 0.0.0.0 = all interfaces; use 127.0.0.1 for local-only)
 --dashboard-port <n>      Dashboard HTTP port (default 8080)
+--dashboard-user <user>   Dashboard basic-auth username (password from RG_DASHBOARD_PASSWORD)
 --learn <seconds>         Learning-mode duration; writes a starter baseline
 --learn-out <path>        Learning-mode output YAML (default learned_baseline.yaml)
 --json                    JSON output

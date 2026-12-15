@@ -42,6 +42,7 @@ func main() {
 	dashboardEnabled := flag.Bool("dashboard", false, "Enable read-only web dashboard")
 	dashboardHost := flag.String("dashboard-host", "0.0.0.0", "Dashboard bind host (0.0.0.0 listens on all interfaces)")
 	dashboardPort := flag.Int("dashboard-port", 8080, "Dashboard HTTP port")
+	dashboardUser := flag.String("dashboard-user", "", "Dashboard basic-auth username (password from RG_DASHBOARD_PASSWORD)")
 	learnSeconds := flag.Int("learn", 0, "Learning-mode duration in seconds; writes a starter baseline from observed events")
 	learnOut := flag.String("learn-out", "learned_baseline.yaml", "Output path for learning mode")
 	jsonMode := flag.Bool("json", false, "Emit JSON output (includes all events when --log-all is set)")
@@ -82,7 +83,11 @@ func main() {
 		if *dbPath == "" {
 			log.Fatalf("dashboard requires --db-path")
 		}
-		dash, err = dashboard.New(*dbPath, *dashboardHost, *dashboardPort)
+		dashPass := os.Getenv("RG_DASHBOARD_PASSWORD")
+		if (*dashboardUser == "") != (dashPass == "") {
+			log.Fatalf("set both --dashboard-user and RG_DASHBOARD_PASSWORD, or neither")
+		}
+		dash, err = dashboard.New(*dbPath, *dashboardHost, *dashboardPort, *dashboardUser, dashPass)
 		if err != nil {
 			log.Fatalf("init dashboard: %v", err)
 		}
@@ -196,6 +201,11 @@ func main() {
 	}
 	if *dashboardEnabled {
 		log.Printf("dashboard enabled -> http://%s:%d (bind=%s)", dashboardDisplayHost(*dashboardHost), *dashboardPort, *dashboardHost)
+		if *dashboardUser != "" {
+			log.Printf("dashboard auth enabled for user=%s", *dashboardUser)
+		} else {
+			log.Printf("dashboard auth disabled (local/demo use only)")
+		}
 	}
 	if *learnSeconds > 0 {
 		log.Printf("learning mode enabled for %ds -> %s", *learnSeconds, *learnOut)

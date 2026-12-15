@@ -32,7 +32,7 @@ INSERT INTO alerts (timestamp,event_type,pid,ppid,comm,dst_ip,dst_port,rule_ids,
 		t.Fatal(err)
 	}
 
-	s, err := New(path, "127.0.0.1", 18080)
+	s, err := New(path, "127.0.0.1", 18080, "", "")
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -80,6 +80,52 @@ INSERT INTO alerts (timestamp,event_type,pid,ppid,comm,dst_ip,dst_port,rule_ids,
 	}
 	if !contains(rr.Body.String(), "eBPF Runtime Guard Dashboard") {
 		t.Fatal("root page missing title")
+	}
+}
+
+func TestBasicAuth(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "alerts.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`CREATE TABLE alerts (id INTEGER PRIMARY KEY, timestamp TEXT, event_type TEXT, pid INTEGER, ppid INTEGER, comm TEXT, container_id TEXT, filename TEXT, dst_ip TEXT, dst_port INTEGER, rule_ids TEXT, findings TEXT, mitre TEXT);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := New(path, "127.0.0.1", 18081, "admin", "secret")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer s.Close()
+
+	rr := httptest.NewRecorder()
+	s.s.Handler.ServeHTTP(rr, httptest.NewRequest("GET", "/", nil))
+	if rr.Code != 401 {
+		t.Fatalf("unauthenticated status = %d, want 401", rr.Code)
+	}
+	if rr.Header().Get("WWW-Authenticate") == "" {
+		t.Fatal("missing WWW-Authenticate header")
+	}
+
+	req := httptest.NewRequest("GET", "/", nil)
+	req.SetBasicAuth("admin", "secret")
+	rr = httptest.NewRecorder()
+	s.s.Handler.ServeHTTP(rr, req)
+	if rr.Code != 200 {
+		t.Fatalf("authenticated status = %d, want 200", rr.Code)
+	}
+
+	req = httptest.NewRequest("GET", "/", nil)
+	req.SetBasicAuth("admin", "wrong")
+	rr = httptest.NewRecorder()
+	s.s.Handler.ServeHTTP(rr, req)
+	if rr.Code != 401 {
+		t.Fatalf("wrong password status = %d, want 401", rr.Code)
 	}
 }
 

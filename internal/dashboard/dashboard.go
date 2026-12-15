@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -15,12 +16,14 @@ import (
 
 // Server exposes a lightweight read-only dashboard for persisted alerts.
 type Server struct {
-	db *sql.DB
-	s  *http.Server
+	db   *sql.DB
+	s    *http.Server
+	user string
+	pass string
 }
 
 // New opens the alert DB in read-only mode. WAL mode in the writer allows live reads.
-func New(dbPath, host string, port int) (*Server, error) {
+func New(dbPath, host string, port int, user, pass string) (*Server, error) {
 	if dbPath == "" {
 		return nil, fmt.Errorf("dashboard requires a database path")
 	}
@@ -39,15 +42,20 @@ func New(dbPath, host string, port int) (*Server, error) {
 		return nil, fmt.Errorf("ping dashboard db: %w", err)
 	}
 
-	s := &Server{db: db}
+	s := &Server{db: db, user: user, pass: pass}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/api/summary", s.handleSummary)
 	mux.HandleFunc("/api/alerts", s.handleAlerts)
 	mux.HandleFunc("/api/health", s.handleHealth)
+
+	var handler http.Handler = mux
+	if user != "" {
+		handler = s.basicAuth(mux)
+	}
 	s.s = &http.Server{
 		Addr:              net.JoinHostPort(host, strconv.Itoa(port)),
-		Handler:           mux,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return s, nil
@@ -74,6 +82,20 @@ func (s *Server) Close() error {
 	defer cancel()
 	_ = s.s.Shutdown(ctx)
 	return s.db.Close()
+}
+
+func (s *Server) basicAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, pass, ok := r.BasicAuth()
+		userOK := subtle.ConstantTimeCompare([]byte(user), []byte(s.user)) == 1
+		passOK := subtle.ConstantTimeCompare([]byte(pass), []byte(s.pass)) == 1
+		if !ok || !userOK || !passOK {
+			w.Header().Set("WWW-Authenticate", `Basic realm="eBPF Runtime Guard"`)
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 type summary struct {
