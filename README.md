@@ -119,6 +119,18 @@ docker run -d --name ebpf-runtime-guard `
 ```
 
 ### Terminal 2 — trigger demo activity
+
+Run the included demo script to generate one of each default detection:
+
+```powershell
+docker cp scripts/demo-triggers.sh ebpf-runtime-guard:/tmp/demo-triggers.sh
+docker exec ebpf-runtime-guard sh /tmp/demo-triggers.sh
+```
+
+The script is harmless: it creates tiny `/tmp` scripts named after suspicious tools, makes short connection attempts, and reads sensitive files. It triggers shell execution, reverse-shell ports (IPv4 + IPv6), cloud metadata access, SSH outbound, sensitive file reads, private key access, and the tool-name rules.
+
+Quick one-liner version:
+
 ```powershell
 docker exec ebpf-runtime-guard sh -c "sh -c 'echo hello'; curl -I https://example.com >/dev/null 2>&1; nc -z 127.0.0.1 4444 || true; nc -6 -z ::1 4444 || true; cat /etc/shadow >/dev/null 2>&1 || true"
 ```
